@@ -53,7 +53,10 @@ pub fn maven_selected(json: &str) -> Result<Selection, &'static str> {
         let group = field(node, "groupId")?;
         let artifact = field(node, "artifactId")?;
         let kind = field(node, "type")?;
-        let classifier = node.get("classifier").and_then(Value::as_str).unwrap_or("");
+        let classifier = match node.get("classifier") {
+            None => "",
+            Some(value) => value.as_str().ok_or("invalid Maven classifier")?,
+        };
         if ![group, artifact, kind].into_iter().all(token)
             || (!classifier.is_empty() && !token(classifier))
         {
@@ -135,5 +138,65 @@ mod tests {
         assert!(nuget_selected(duplicate, "net10.0").is_err());
         let project = r#"{"version":3,"targets":{"net10.0":{"Example/1.0.0":{"type":"project"}}}}"#;
         assert!(nuget_selected(project, "net10.0").is_err());
+    }
+}
+
+
+/// Compare native resolver output with the complete locked selected identities.
+/// This is intentionally an exact set comparison, not a new version resolver.
+/// It must be followed by graph-edge, origin, artifact and asset verification.
+pub fn verify_locked_selection(
+    locked: &BTreeMap<String, String>,
+    selected: &BTreeMap<String, String>,
+) -> Result<(), &'static str> {
+    if locked.len() > 50_000 || selected.len() > 50_000 {
+        return Err("too many selected identities");
+    }
+    for (id, version) in locked {
+        match selected.get(id) {
+            None => return Err("locked package missing from resolver selection"),
+            Some(actual) if actual != version => return Err("resolved version drift"),
+            Some(_) => {}
+        }
+    }
+    if selected.len() != locked.len() {
+        return Err("unexpected package in resolver selection");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod frozen_selection_tests {
+    use super::*;
+
+    #[test]
+    fn frozen_selection_rejects_missing_extra_and_changed_versions() {
+        let locked = BTreeMap::from([
+            ("example.a".into(), "1.0.0".into()),
+            ("example.b".into(), "2.0.0".into()),
+        ]);
+        assert!(verify_locked_selection(&locked, &locked).is_ok());
+        let mut selected = locked.clone();
+        selected.remove("example.b");
+        assert!(verify_locked_selection(&locked, &selected).is_err());
+        selected.insert("example.b".into(), "2.0.1".into());
+        assert!(verify_locked_selection(&locked, &selected).is_err());
+        selected = locked.clone();
+        selected.insert("example.c".into(), "1.0.0".into());
+        assert!(verify_locked_selection(&locked, &selected).is_err());
+    }
+
+    #[test]
+    fn rejects_non_string_maven_classifier() {
+        let input = r#"{"children":[{"groupId":"org.example","artifactId":"a","type":"jar","classifier":123,"version":"1.0"}]}"#;
+        assert!(maven_selected(input).is_err());
+    }
+
+    #[test]
+    fn frozen_nuget_selection_is_target_specific() {
+        let input = r#"{"version":3,"targets":{"net10.0/linux-x64":{"Example.A/1.0.0":{"type":"package"}},"net10.0/win-x64":{"Example.A/2.0.0":{"type":"package"}}}}"#;
+        let locked = nuget_selected(input, "net10.0/linux-x64").unwrap();
+        let windows = nuget_selected(input, "net10.0/win-x64").unwrap();
+        assert!(verify_locked_selection(&locked, &windows).is_err());
     }
 }
