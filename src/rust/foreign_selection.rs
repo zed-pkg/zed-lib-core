@@ -9,16 +9,25 @@ use serde_json::Value;
 type Selection = BTreeMap<String, String>;
 
 fn field<'a>(value: &'a Value, name: &str) -> Result<&'a str, &'static str> {
-    value.get(name).and_then(Value::as_str).ok_or("missing string field")
+    value
+        .get(name)
+        .and_then(Value::as_str)
+        .ok_or("missing string field")
 }
 
 fn token(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 256 && value != "." && value != ".."
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    !value.is_empty()
+        && value.len() <= 256
+        && value != "."
+        && value != ".."
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 fn exact_version(value: &str) -> bool {
-    token(value) && value.bytes().next().is_some_and(|b| b.is_ascii_digit())
+    token(value)
+        && value.bytes().next().is_some_and(|b| b.is_ascii_digit())
         && !value.to_ascii_lowercase().contains("snapshot")
 }
 
@@ -41,7 +50,10 @@ fn insert(selected: &mut Selection, id: String, version: &str) -> Result<(), &'s
 /// classpath order are intentionally not inferred from this selection.
 pub fn maven_selected(json: &str) -> Result<Selection, &'static str> {
     let root: Value = serde_json::from_str(json).map_err(|_| "invalid Maven JSON")?;
-    let children = root.get("children").and_then(Value::as_array).ok_or("missing root children")?;
+    let children = root
+        .get("children")
+        .and_then(Value::as_array)
+        .ok_or("missing root children")?;
     let mut pending: Vec<&Value> = children.iter().collect();
     let mut selected = BTreeMap::new();
     let mut count = 0usize;
@@ -83,8 +95,11 @@ pub fn nuget_selected(json: &str, target: &str) -> Result<Selection, &'static st
     if root.get("version").and_then(Value::as_u64) != Some(3) {
         return Err("unsupported NuGet assets version");
     }
-    let packages = root.get("targets").and_then(|v| v.get(target))
-        .and_then(Value::as_object).ok_or("missing exact NuGet target")?;
+    let packages = root
+        .get("targets")
+        .and_then(|v| v.get(target))
+        .and_then(Value::as_object)
+        .ok_or("missing exact NuGet target")?;
     if packages.len() > 50_000 {
         return Err("too many NuGet nodes");
     }
@@ -115,7 +130,10 @@ mod tests {
         let input = r#"{"children":[{"groupId":"org.example","artifactId":"a","type":"jar","version":"1.0","children":[{"groupId":"org.example","artifactId":"b","type":"jar","classifier":"tests","version":"2.0"}]}]}"#;
         let selected = maven_selected(input).unwrap();
         assert_eq!(selected.len(), 2);
-        assert_eq!(selected.get("org.example:b:jar:tests").map(String::as_str), Some("2.0"));
+        assert_eq!(
+            selected.get("org.example:b:jar:tests").map(String::as_str),
+            Some("2.0")
+        );
     }
 
     #[test]
@@ -128,7 +146,10 @@ mod tests {
     fn nuget_requires_exact_target_and_normalizes_id() {
         let input = r#"{"version":3,"targets":{"net10.0/linux-x64":{"Example.Lib/1.2.3":{"type":"package"}},"net10.0/win-x64":{"Other.Lib/2.0.0":{"type":"package"}}}}"#;
         let selected = nuget_selected(input, "net10.0/linux-x64").unwrap();
-        assert_eq!(selected, BTreeMap::from([("example.lib".into(), "1.2.3".into())]));
+        assert_eq!(
+            selected,
+            BTreeMap::from([("example.lib".into(), "1.2.3".into())])
+        );
         assert!(nuget_selected(input, "net10.0").is_err());
     }
 
@@ -140,7 +161,6 @@ mod tests {
         assert!(nuget_selected(project, "net10.0").is_err());
     }
 }
-
 
 /// Compare native resolver output with the complete locked selected identities.
 /// This is intentionally an exact set comparison, not a new version resolver.
