@@ -206,6 +206,43 @@ mod frozen_selection_tests {
         assert!(verify_locked_selection(&locked, &selected).is_err());
     }
 
+    // Exhaust the three-package, two-version selection domain. The independent
+    // oracle compares each coordinate's presence/version, not map cardinality.
+    #[test]
+    fn frozen_selection_exhaustive_small_domain() {
+        const IDS: [&str; 3] = ["example.a", "example.b", "example.c"];
+        const VERSIONS: [&str; 3] = ["", "1.0.0", "2.0.0"];
+        fn selection(mut code: usize) -> (BTreeMap<String, String>, [usize; 3]) {
+            let mut map = BTreeMap::new();
+            let mut digits = [0; 3];
+            for (index, id) in IDS.iter().enumerate() {
+                let digit = code % 3;
+                code /= 3;
+                digits[index] = digit;
+                if digit != 0 {
+                    map.insert((*id).into(), VERSIONS[digit].into());
+                }
+            }
+            (map, digits)
+        }
+        let mut accepted = 0;
+        let mut denied = 0;
+        for locked_code in 0..27 {
+            let (locked, expected) = selection(locked_code);
+            for selected_code in 0..27 {
+                let (selected, actual) = selection(selected_code);
+                let admitted = verify_locked_selection(&locked, &selected).is_ok();
+                assert_eq!(admitted, expected == actual);
+                if admitted {
+                    accepted += 1;
+                } else {
+                    denied += 1;
+                }
+            }
+        }
+        assert_eq!((accepted, denied), (27, 702));
+    }
+
     #[test]
     fn rejects_non_string_maven_classifier() {
         let input = r#"{"children":[{"groupId":"org.example","artifactId":"a","type":"jar","classifier":123,"version":"1.0"}]}"#;
