@@ -99,18 +99,15 @@ pub fn check_flat_materialization(
     if observed.len() != manifest.entries.len() {
         return Err(BindingError::Tree);
     }
-    let mut files = BTreeMap::new();
-    let mut total = 0_u64;
-    for file in observed {
-        total = total
+    observed.iter().try_fold(0_u64, |total, file| {
+        total
             .checked_add(file.bytes.len() as u64)
-            .ok_or(BindingError::Limit)?;
-        if total > MAX_BYTES {
-            return Err(BindingError::Limit);
-        }
-        if files.insert(file.path, file).is_some() {
-            return Err(BindingError::Tree);
-        }
+            .filter(|size| *size <= MAX_BYTES)
+            .ok_or(BindingError::Limit)
+    })?;
+    let files: BTreeMap<_, _> = observed.iter().map(|file| (file.path, file)).collect();
+    if files.len() != observed.len() {
+        return Err(BindingError::Tree);
     }
     for entry in &manifest.entries {
         let file = files.get(entry.path.as_str()).ok_or(BindingError::Tree)?;
