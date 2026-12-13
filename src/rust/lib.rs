@@ -20,6 +20,8 @@
 //! behavior live beside it under `src/`, verified against the shared corpus in
 //! `conformance/`, so a front end and the CLI cannot disagree about a plan.
 
+pub mod foreign_selection;
+pub mod materialized_archive_preview;
 pub mod namespace_plan;
 pub mod package_security;
 pub mod resolve;

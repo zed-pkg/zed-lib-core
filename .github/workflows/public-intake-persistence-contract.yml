@@ -62,9 +62,21 @@ jobs:
         with:
           persist-credentials: false
           show-progress: false
+          fetch-depth: 0
+
+      # The shadow import has its own historical interface authority, distinct
+      # from the current native library's interface dependency.
+      - name: Check out pinned shadow interfaces
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: zed-pkg/zed-interfaces
+          ref: 7d31f80dd8a310f218931165a3ad636a2f32b932
+          path: .ci-shadow-interfaces
+          persist-credentials: false
+          fetch-depth: 1
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@6d653acedea9b9aaf8b1d10a8d8b03ee8a4a20b1
+        uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
         with:
           toolchain: stable
           components: rustfmt, clippy
@@ -87,8 +99,12 @@ jobs:
           set -euo pipefail
           npm ci --prefix schema-tooling --ignore-scripts --no-audit --no-fund
           npm --prefix schema-tooling run generate:check
-          npm --prefix schema-tooling run drift:check
-          npm --prefix schema-tooling run ddl:roundtrip:check
+          node tools/check-schema-shadow.mjs "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/.ci-shadow-interfaces"
+          # Separate empty database in this job's disposable PostgreSQL service.
+          # Never opt in to writes on the public-intake database or an external host.
+          cargo install sea-orm-cli --version '=1.1.19' --locked
+          PGPASSWORD=postgres createdb --host=127.0.0.1 --port=5432 --username=postgres zed_ddl_roundtrip_ci
+          DDL_ROUNDTRIP_ALLOW_WRITE=1 DDL_ROUNDTRIP_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zed_ddl_roundtrip_ci npm --prefix schema-tooling run ddl:roundtrip:check
           npm --prefix schema-tooling run contracts:check
           npm --prefix schema-tooling test
 
