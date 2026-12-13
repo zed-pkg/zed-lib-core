@@ -1,0 +1,85 @@
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use zed_interfaces::{
+    PackageVersionIdentity, RegistryArchiveEntryKindV1, RegistryArchiveEntryV1,
+    RegistryArchiveManifestV1, ResolvedDependencyNode,
+};
+use zed_lib::materialized_archive_preview::{ObservedFile, check_flat_materialization};
+
+fn sha(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+const ARCHIVE: &[u8] = b"synthetic archive identity, not an encoded archive";
+const FILE: &[u8] = b"synthetic file";
+const LICENSE: &[u8] = b"license";
+
+#[test]
+fn replay_draft_binding_corpus() {
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../conformance/draft/flat-materialized-archive-v1.json"
+    ))
+    .unwrap();
+    for case in cases.as_array().unwrap() {
+        let registry_id = format!("zpkg-registry:{}", "a".repeat(32));
+        let mut node = ResolvedDependencyNode {
+            id: PackageVersionIdentity {
+                registry_id: registry_id.clone(),
+                org: "demo".into(),
+                name: "lib".into(),
+                version: "1.0.0".into(),
+            },
+            artifact_digest: Some(format!("sha256:{}", sha(ARCHIVE))),
+            features: vec![],
+        };
+        let manifest = RegistryArchiveManifestV1 {
+            schema: RegistryArchiveManifestV1::SCHEMA_V1.into(),
+            registry_id,
+            org: "demo".into(),
+            name: "lib".into(),
+            version: "1.0.0".into(),
+            archive_sha256: sha(ARCHIVE),
+            expanded_size: (FILE.len() + LICENSE.len()) as u64,
+            entries: vec![
+                RegistryArchiveEntryV1 {
+                    path: "lib.atto".into(),
+                    kind: RegistryArchiveEntryKindV1::File,
+                    mode: 0o644,
+                    size: FILE.len() as u64,
+                    sha256: Some(sha(FILE)),
+                    link_target: None,
+                },
+                RegistryArchiveEntryV1 {
+                    path: "license.txt".into(),
+                    kind: RegistryArchiveEntryKindV1::File,
+                    mode: 0o644,
+                    size: LICENSE.len() as u64,
+                    sha256: Some(sha(LICENSE)),
+                    link_target: None,
+                },
+            ],
+        };
+        let mut observed = vec![
+            ObservedFile { path: "lib.atto", mode: 0o644, bytes: FILE },
+            ObservedFile { path: "license.txt", mode: 0o644, bytes: LICENSE },
+        ];
+        let mut archive = ARCHIVE;
+        let mut size = ARCHIVE.len() as u64;
+        match case["mutation"].as_str().unwrap() {
+            "none" => {}
+            "registry" => node.id.registry_id = format!("zpkg-registry:{}", "b".repeat(32)),
+            "graph_digest" => node.artifact_digest = Some(format!("sha256:{}", "0".repeat(64))),
+            "size" => size += 1,
+            "archive" => archive = b"different",
+            "bytes" => observed[0].bytes = b"changed",
+            "mode" => observed[0].mode = 0o755,
+            "missing" => { observed.pop(); }
+            "extra" => observed.push(ObservedFile { path: "extra", mode: 0o644, bytes: b"" }),
+            "duplicate" => observed[1] = observed[0],
+            other => panic!("unknown draft mutation: {other}"),
+        }
+        let actual = check_flat_materialization(&node, &manifest, size, archive, &observed)
+            .map_or_else(|error| error.kind(), |()| "ok");
+        assert_eq!(actual, case["expected"].as_str().unwrap(), "{}", case["name"]);
+    }
+}
