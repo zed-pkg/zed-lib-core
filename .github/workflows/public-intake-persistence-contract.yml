@@ -100,7 +100,11 @@ jobs:
           npm ci --prefix schema-tooling --ignore-scripts --no-audit --no-fund
           npm --prefix schema-tooling run generate:check
           node tools/check-schema-shadow.mjs "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/.ci-shadow-interfaces"
-          npm --prefix schema-tooling run ddl:roundtrip:check
+          # Separate empty database in this job's disposable PostgreSQL service.
+          # Never opt in to writes on the public-intake database or an external host.
+          cargo install sea-orm-cli --version '=1.1.19' --locked
+          PGPASSWORD=postgres createdb --host=127.0.0.1 --port=5432 --username=postgres zed_ddl_roundtrip_ci
+          DDL_ROUNDTRIP_ALLOW_WRITE=1 DDL_ROUNDTRIP_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zed_ddl_roundtrip_ci npm --prefix schema-tooling run ddl:roundtrip:check
           npm --prefix schema-tooling run contracts:check
           npm --prefix schema-tooling test
 
