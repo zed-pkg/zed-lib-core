@@ -62,6 +62,18 @@ jobs:
         with:
           persist-credentials: false
           show-progress: false
+          fetch-depth: 0
+
+      # The shadow import has its own historical interface authority, distinct
+      # from the current native library's interface dependency.
+      - name: Check out pinned shadow interfaces
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: zed-pkg/zed-interfaces
+          ref: 7d31f80dd8a310f218931165a3ad636a2f32b932
+          path: .ci-shadow-interfaces
+          persist-credentials: false
+          fetch-depth: 1
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
@@ -87,7 +99,7 @@ jobs:
           set -euo pipefail
           npm ci --prefix schema-tooling --ignore-scripts --no-audit --no-fund
           npm --prefix schema-tooling run generate:check
-          npm --prefix schema-tooling run drift:check
+          node tools/check-schema-shadow.mjs "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/.ci-shadow-interfaces"
           npm --prefix schema-tooling run ddl:roundtrip:check
           npm --prefix schema-tooling run contracts:check
           npm --prefix schema-tooling test
