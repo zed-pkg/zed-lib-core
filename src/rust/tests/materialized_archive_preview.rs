@@ -184,13 +184,8 @@ fn identity_and_materialization_checks_compose() {
 fn comparison_limits_are_explicit() {
     let (node, manifest, observed) = fixture();
     let too_many = vec![observed[0]; 4097];
-    let result = check_flat_materialization(
-        &node,
-        &manifest,
-        ARCHIVE.len() as u64,
-        ARCHIVE,
-        &too_many,
-    );
+    let result =
+        check_flat_materialization(&node, &manifest, ARCHIVE.len() as u64, ARCHIVE, &too_many);
     assert_eq!(
         result,
         Err(zed_lib::materialized_archive_preview::BindingError::Limit)
@@ -200,13 +195,8 @@ fn comparison_limits_are_explicit() {
         expanded_size: 64 * 1024 * 1024 + 1,
         ..manifest
     };
-    let result = check_flat_materialization(
-        &node,
-        &oversized,
-        ARCHIVE.len() as u64,
-        ARCHIVE,
-        &observed,
-    );
+    let result =
+        check_flat_materialization(&node, &oversized, ARCHIVE.len() as u64, ARCHIVE, &observed);
     assert_eq!(
         result,
         Err(zed_lib::materialized_archive_preview::BindingError::Limit)
