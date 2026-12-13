@@ -54,37 +54,53 @@ pub fn maven_selected(json: &str) -> Result<Selection, &'static str> {
         .get("children")
         .and_then(Value::as_array)
         .ok_or("missing root children")?;
-    let mut pending: Vec<&Value> = children.iter().collect();
-    let mut selected = BTreeMap::new();
-    let mut count = 0usize;
-    while let Some(node) = pending.pop() {
-        count += 1;
-        if count > 50_000 {
-            return Err("too many Maven nodes");
-        }
-        let group = field(node, "groupId")?;
-        let artifact = field(node, "artifactId")?;
-        let kind = field(node, "type")?;
-        let classifier = match node.get("classifier") {
-            None => "",
-            Some(value) => value.as_str().ok_or("invalid Maven classifier")?,
-        };
-        if ![group, artifact, kind].into_iter().all(token)
-            || (!classifier.is_empty() && !token(classifier))
-        {
-            return Err("invalid Maven coordinate");
-        }
-        let mut id = format!("{group}:{artifact}:{kind}");
-        if !classifier.is_empty() {
-            id.push(':');
-            id.push_str(classifier);
-        }
-        insert(&mut selected, id, field(node, "version")?)?;
-        if let Some(children) = node.get("children") {
-            pending.extend(children.as_array().ok_or("invalid Maven children")?);
-        }
+    children
+        .iter()
+        .rev()
+        .try_fold((Selection::new(), 0), visit_maven)
+        .map(|(selected, _)| selected)
+}
+
+fn maven_coordinate(node: &Value) -> Result<String, &'static str> {
+    let group = field(node, "groupId")?;
+    let artifact = field(node, "artifactId")?;
+    let kind = field(node, "type")?;
+    let classifier = match node.get("classifier") {
+        None => "",
+        Some(value) => value.as_str().ok_or("invalid Maven classifier")?,
+    };
+    if ![group, artifact, kind].into_iter().all(token)
+        || (!classifier.is_empty() && !token(classifier))
+    {
+        return Err("invalid Maven coordinate");
     }
-    Ok(selected)
+    if classifier.is_empty() {
+        Ok(format!("{group}:{artifact}:{kind}"))
+    } else {
+        Ok(format!("{group}:{artifact}:{kind}:{classifier}"))
+    }
+}
+
+// The JSON parser's default recursion limit bounds the input tree depth.
+// Consume an owned accumulator, preserving reverse DFS and the node budget.
+fn visit_maven(
+    (mut selected, count): (Selection, usize),
+    node: &Value,
+) -> Result<(Selection, usize), &'static str> {
+    let count = count + 1;
+    if count > 50_000 {
+        return Err("too many Maven nodes");
+    }
+    insert(&mut selected, maven_coordinate(node)?, field(node, "version")?)?;
+    match node.get("children") {
+        None => Ok((selected, count)),
+        Some(children) => children
+            .as_array()
+            .ok_or("invalid Maven children")?
+            .iter()
+            .rev()
+            .try_fold((selected, count), visit_maven),
+    }
 }
 
 /// Inspect selected NuGet package identities from one exact project.assets.json
@@ -103,8 +119,7 @@ pub fn nuget_selected(json: &str, target: &str) -> Result<Selection, &'static st
     if packages.len() > 50_000 {
         return Err("too many NuGet nodes");
     }
-    let mut selected = BTreeMap::new();
-    for (identity, value) in packages {
+    packages.iter().try_fold(Selection::new(), |mut selected, (identity, value)| {
         if field(value, "type")? != "package" {
             return Err("unsupported NuGet non-package target entry");
         }
@@ -117,8 +132,8 @@ pub fn nuget_selected(json: &str, target: &str) -> Result<Selection, &'static st
             return Err("duplicate NuGet package identity");
         }
         insert(&mut selected, normalized, version)?;
-    }
-    Ok(selected)
+        Ok(selected)
+    })
 }
 
 #[cfg(test)]
@@ -126,14 +141,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maven_reads_transitive_and_classifier_identity() {
+    fn maven_reads_transitive_and_classifier_identity() -> Result<(), &'static str> {
         let input = r#"{"children":[{"groupId":"org.example","artifactId":"a","type":"jar","version":"1.0","children":[{"groupId":"org.example","artifactId":"b","type":"jar","classifier":"tests","version":"2.0"}]}]}"#;
-        let selected = maven_selected(input).unwrap();
+        let selected = maven_selected(input)?;
         assert_eq!(selected.len(), 2);
         assert_eq!(
             selected.get("org.example:b:jar:tests").map(String::as_str),
             Some("2.0")
         );
+        Ok(())
     }
 
     #[test]
@@ -143,14 +159,15 @@ mod tests {
     }
 
     #[test]
-    fn nuget_requires_exact_target_and_normalizes_id() {
+    fn nuget_requires_exact_target_and_normalizes_id() -> Result<(), &'static str> {
         let input = r#"{"version":3,"targets":{"net10.0/linux-x64":{"Example.Lib/1.2.3":{"type":"package"}},"net10.0/win-x64":{"Other.Lib/2.0.0":{"type":"package"}}}}"#;
-        let selected = nuget_selected(input, "net10.0/linux-x64").unwrap();
+        let selected = nuget_selected(input, "net10.0/linux-x64")?;
         assert_eq!(
             selected,
             BTreeMap::from([("example.lib".into(), "1.2.3".into())])
         );
         assert!(nuget_selected(input, "net10.0").is_err());
+        Ok(())
     }
 
     #[test]
@@ -196,14 +213,19 @@ mod frozen_selection_tests {
             ("example.b".into(), "2.0.0".into()),
         ]);
         assert!(verify_locked_selection(&locked, &locked).is_ok());
-        let mut selected = locked.clone();
-        selected.remove("example.b");
-        assert!(verify_locked_selection(&locked, &selected).is_err());
-        selected.insert("example.b".into(), "2.0.1".into());
-        assert!(verify_locked_selection(&locked, &selected).is_err());
-        selected = locked.clone();
-        selected.insert("example.c".into(), "1.0.0".into());
-        assert!(verify_locked_selection(&locked, &selected).is_err());
+        let missing = BTreeMap::from([("example.a".into(), "1.0.0".into())]);
+        let changed = BTreeMap::from([
+            ("example.a".into(), "1.0.0".into()),
+            ("example.b".into(), "2.0.1".into()),
+        ]);
+        let extra = locked
+            .iter()
+            .map(|(id, version)| (id.clone(), version.clone()))
+            .chain([("example.c".into(), "1.0.0".into())])
+            .collect();
+        assert!(verify_locked_selection(&locked, &missing).is_err());
+        assert!(verify_locked_selection(&locked, &changed).is_err());
+        assert!(verify_locked_selection(&locked, &extra).is_err());
     }
 
     // Exhaust the three-package, two-version selection domain. The independent
@@ -212,35 +234,27 @@ mod frozen_selection_tests {
     fn frozen_selection_exhaustive_small_domain() {
         const IDS: [&str; 3] = ["example.a", "example.b", "example.c"];
         const VERSIONS: [&str; 3] = ["", "1.0.0", "2.0.0"];
-        fn selection(mut code: usize) -> (BTreeMap<String, String>, [usize; 3]) {
-            let mut map = BTreeMap::new();
-            let mut digits = [0; 3];
-            for (index, id) in IDS.iter().enumerate() {
-                let digit = code % 3;
-                code /= 3;
-                digits[index] = digit;
-                if digit != 0 {
-                    map.insert((*id).into(), VERSIONS[digit].into());
-                }
-            }
+        fn selection(code: usize) -> (BTreeMap<String, String>, [usize; 3]) {
+            let digits = [code % 3, code / 3 % 3, code / 9 % 3];
+            let map = IDS
+                .iter()
+                .zip(digits)
+                .filter(|(_, digit)| *digit != 0)
+                .map(|(id, digit)| ((*id).into(), VERSIONS[digit].into()))
+                .collect();
             (map, digits)
         }
-        let mut accepted = 0;
-        let mut denied = 0;
-        for locked_code in 0..27 {
-            let (locked, expected) = selection(locked_code);
-            for selected_code in 0..27 {
+        let accepted = (0..27)
+            .flat_map(|locked_code| (0..27).map(move |selected_code| (locked_code, selected_code)))
+            .filter(|&(locked_code, selected_code)| {
+                let (locked, expected) = selection(locked_code);
                 let (selected, actual) = selection(selected_code);
                 let admitted = verify_locked_selection(&locked, &selected).is_ok();
                 assert_eq!(admitted, expected == actual);
-                if admitted {
-                    accepted += 1;
-                } else {
-                    denied += 1;
-                }
-            }
-        }
-        assert_eq!((accepted, denied), (27, 702));
+                admitted
+            })
+            .count();
+        assert_eq!((accepted, 729 - accepted), (27, 702));
     }
 
     #[test]
@@ -250,10 +264,11 @@ mod frozen_selection_tests {
     }
 
     #[test]
-    fn frozen_nuget_selection_is_target_specific() {
+    fn frozen_nuget_selection_is_target_specific() -> Result<(), &'static str> {
         let input = r#"{"version":3,"targets":{"net10.0/linux-x64":{"Example.A/1.0.0":{"type":"package"}},"net10.0/win-x64":{"Example.A/2.0.0":{"type":"package"}}}}"#;
-        let locked = nuget_selected(input, "net10.0/linux-x64").unwrap();
-        let windows = nuget_selected(input, "net10.0/win-x64").unwrap();
+        let locked = nuget_selected(input, "net10.0/linux-x64")?;
+        let windows = nuget_selected(input, "net10.0/win-x64")?;
         assert!(verify_locked_selection(&locked, &windows).is_err());
+        Ok(())
     }
 }
