@@ -60,8 +60,16 @@ fn replay_draft_binding_corpus() {
             ],
         };
         let mut observed = vec![
-            ObservedFile { path: "lib.atto", mode: 0o644, bytes: FILE },
-            ObservedFile { path: "license.txt", mode: 0o644, bytes: LICENSE },
+            ObservedFile {
+                path: "lib.atto",
+                mode: 0o644,
+                bytes: FILE,
+            },
+            ObservedFile {
+                path: "license.txt",
+                mode: 0o644,
+                bytes: LICENSE,
+            },
         ];
         let mut archive = ARCHIVE;
         let mut size = ARCHIVE.len() as u64;
@@ -73,13 +81,24 @@ fn replay_draft_binding_corpus() {
             "archive" => archive = b"different",
             "bytes" => observed[0].bytes = b"changed",
             "mode" => observed[0].mode = 0o755,
-            "missing" => { observed.pop(); }
-            "extra" => observed.push(ObservedFile { path: "extra", mode: 0o644, bytes: b"" }),
+            "missing" => {
+                observed.pop();
+            }
+            "extra" => observed.push(ObservedFile {
+                path: "extra",
+                mode: 0o644,
+                bytes: b"",
+            }),
             "duplicate" => observed[1] = observed[0],
             other => panic!("unknown draft mutation: {other}"),
         }
         let actual = check_flat_materialization(&node, &manifest, size, archive, &observed)
             .map_or_else(|error| error.kind(), |()| "ok");
-        assert_eq!(actual, case["expected"].as_str().unwrap(), "{}", case["name"]);
+        assert_eq!(
+            actual,
+            case["expected"].as_str().unwrap(),
+            "{}",
+            case["name"]
+        );
     }
 }
