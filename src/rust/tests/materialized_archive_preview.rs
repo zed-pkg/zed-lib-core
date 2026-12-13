@@ -154,3 +154,61 @@ fn finite_observation_sequences_match_exact_membership_oracle() {
         }
     }
 }
+
+#[test]
+fn identity_and_materialization_checks_compose() {
+    // Five independent switches: identity, archive size, bytes, mode, order.
+    // Reordering is allowed; every other mismatch must deny admission.
+    for mask in 0..32 {
+        let (mut node, manifest, mut observed) = fixture();
+        if mask & 1 != 0 {
+            node.id.version = "2.0.0".into();
+        }
+        let size = ARCHIVE.len() as u64 + u64::from(mask & 2 != 0);
+        if mask & 4 != 0 {
+            observed[0].bytes = b"changed";
+        }
+        if mask & 8 != 0 {
+            observed[1].mode = 0o755;
+        }
+        if mask & 16 != 0 {
+            observed.reverse();
+        }
+        let admitted =
+            check_flat_materialization(&node, &manifest, size, ARCHIVE, &observed).is_ok();
+        assert_eq!(admitted, mask & 15 == 0, "configuration {mask}");
+    }
+}
+
+#[test]
+fn comparison_limits_are_explicit() {
+    let (node, manifest, observed) = fixture();
+    let too_many = vec![observed[0]; 4097];
+    let result = check_flat_materialization(
+        &node,
+        &manifest,
+        ARCHIVE.len() as u64,
+        ARCHIVE,
+        &too_many,
+    );
+    assert_eq!(
+        result,
+        Err(zed_lib::materialized_archive_preview::BindingError::Limit)
+    );
+
+    let oversized = RegistryArchiveManifestV1 {
+        expanded_size: 64 * 1024 * 1024 + 1,
+        ..manifest
+    };
+    let result = check_flat_materialization(
+        &node,
+        &oversized,
+        ARCHIVE.len() as u64,
+        ARCHIVE,
+        &observed,
+    );
+    assert_eq!(
+        result,
+        Err(zed_lib::materialized_archive_preview::BindingError::Limit)
+    );
+}
