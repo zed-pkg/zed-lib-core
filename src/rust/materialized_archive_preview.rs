@@ -74,6 +74,16 @@ pub fn check_flat_materialization(
         return Err(BindingError::Limit);
     }
     manifest.validate().map_err(|_| BindingError::Manifest)?;
+    check_identity(expected, manifest)?;
+    check_archive(manifest, locked_archive_size, archive)?;
+    check_profile(manifest)?;
+    check_tree(manifest, observed)
+}
+
+fn check_identity(
+    expected: &ResolvedDependencyNode,
+    manifest: &RegistryArchiveManifestV1,
+) -> Result<(), BindingError> {
     let graph_digest = format!("sha256:{}", manifest.archive_sha256);
     if expected.id.registry_id != manifest.registry_id
         || expected.id.org != manifest.org
@@ -83,12 +93,24 @@ pub fn check_flat_materialization(
     {
         return Err(BindingError::Identity);
     }
+    Ok(())
+}
+
+fn check_archive(
+    manifest: &RegistryArchiveManifestV1,
+    locked_archive_size: u64,
+    archive: &[u8],
+) -> Result<(), BindingError> {
     if locked_archive_size == 0
         || archive.len() as u64 != locked_archive_size
         || sha(archive) != manifest.archive_sha256
     {
         return Err(BindingError::Archive);
     }
+    Ok(())
+}
+
+fn check_profile(manifest: &RegistryArchiveManifestV1) -> Result<(), BindingError> {
     if manifest.entries.iter().any(|entry| {
         entry.kind != RegistryArchiveEntryKindV1::File
             || entry.path.contains('/')
@@ -96,6 +118,13 @@ pub fn check_flat_materialization(
     }) {
         return Err(BindingError::Unsupported);
     }
+    Ok(())
+}
+
+fn check_tree(
+    manifest: &RegistryArchiveManifestV1,
+    observed: &[ObservedFile<'_>],
+) -> Result<(), BindingError> {
     if observed.len() != manifest.entries.len() {
         return Err(BindingError::Tree);
     }
