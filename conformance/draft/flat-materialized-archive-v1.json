@@ -48,5 +48,25 @@
     "name": "duplicate file",
     "mutation": "duplicate",
     "expected": "tree"
+  },
+  {
+    "name": "observation order independent",
+    "mutation": "permutation",
+    "expected": "ok"
+  },
+  {
+    "name": "missing graph archive identity",
+    "mutation": "missing_digest",
+    "expected": "identity"
+  },
+  {
+    "name": "nested files outside flat profile",
+    "mutation": "nested",
+    "expected": "unsupported"
+  },
+  {
+    "name": "incorrect manifest expanded size",
+    "mutation": "bad_manifest",
+    "expected": "manifest"
   }
 ]
