@@ -1,0 +1,52 @@
+[
+  {
+    "name": "exact",
+    "mutation": "none",
+    "expected": "ok"
+  },
+  {
+    "name": "wrong registry",
+    "mutation": "registry",
+    "expected": "identity"
+  },
+  {
+    "name": "wrong graph archive digest",
+    "mutation": "graph_digest",
+    "expected": "identity"
+  },
+  {
+    "name": "wrong locked size",
+    "mutation": "size",
+    "expected": "archive"
+  },
+  {
+    "name": "changed archive",
+    "mutation": "archive",
+    "expected": "archive"
+  },
+  {
+    "name": "changed file bytes",
+    "mutation": "bytes",
+    "expected": "tree"
+  },
+  {
+    "name": "changed file mode",
+    "mutation": "mode",
+    "expected": "tree"
+  },
+  {
+    "name": "missing file",
+    "mutation": "missing",
+    "expected": "tree"
+  },
+  {
+    "name": "extra file",
+    "mutation": "extra",
+    "expected": "tree"
+  },
+  {
+    "name": "duplicate file",
+    "mutation": "duplicate",
+    "expected": "tree"
+  }
+]
