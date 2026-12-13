@@ -64,7 +64,7 @@ jobs:
           show-progress: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@6d653acedea9b9aaf8b1d10a8d8b03ee8a4a20b1
+        uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30
         with:
           toolchain: stable
           components: rustfmt, clippy
