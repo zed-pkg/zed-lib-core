@@ -91,7 +91,11 @@ fn visit_maven(
     if count > 50_000 {
         return Err("too many Maven nodes");
     }
-    insert(&mut selected, maven_coordinate(node)?, field(node, "version")?)?;
+    insert(
+        &mut selected,
+        maven_coordinate(node)?,
+        field(node, "version")?,
+    )?;
     match node.get("children") {
         None => Ok((selected, count)),
         Some(children) => children
@@ -119,21 +123,23 @@ pub fn nuget_selected(json: &str, target: &str) -> Result<Selection, &'static st
     if packages.len() > 50_000 {
         return Err("too many NuGet nodes");
     }
-    packages.iter().try_fold(Selection::new(), |mut selected, (identity, value)| {
-        if field(value, "type")? != "package" {
-            return Err("unsupported NuGet non-package target entry");
-        }
-        let (id, version) = identity.split_once('/').ok_or("invalid NuGet identity")?;
-        if !token(id) {
-            return Err("invalid NuGet package id");
-        }
-        let normalized = id.to_ascii_lowercase();
-        if selected.contains_key(&normalized) {
-            return Err("duplicate NuGet package identity");
-        }
-        insert(&mut selected, normalized, version)?;
-        Ok(selected)
-    })
+    packages
+        .iter()
+        .try_fold(Selection::new(), |mut selected, (identity, value)| {
+            if field(value, "type")? != "package" {
+                return Err("unsupported NuGet non-package target entry");
+            }
+            let (id, version) = identity.split_once('/').ok_or("invalid NuGet identity")?;
+            if !token(id) {
+                return Err("invalid NuGet package id");
+            }
+            let normalized = id.to_ascii_lowercase();
+            if selected.contains_key(&normalized) {
+                return Err("duplicate NuGet package identity");
+            }
+            insert(&mut selected, normalized, version)?;
+            Ok(selected)
+        })
 }
 
 #[cfg(test)]
