@@ -64,7 +64,8 @@ function looksLikeMalformedDottedNumericRequirement(input: string): boolean {
  *  is not "everything 1.x", it is a mistake that would otherwise resolve
  *  through semver algebra by accident. */
 export function resolveVersion(metadata: PackageMetadata, requirement: string): string {
-  const id = `${metadata.org}/${metadata.name}`;
+  const { org, project, name } = metadata;
+  const id = project ? `@${org}.${project}.${name}` : `${org}/${name}`;
 
   if (metadata.versions.length === 0) {
     throw new ResolveError("no_versions", `${id} has no published versions`);

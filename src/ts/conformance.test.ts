@@ -171,3 +171,9 @@ test("the generated corpus was loaded too", () => {
     assert.ok(files.includes(required), `missing model-derived corpus ${required}`);
   }
 });
+
+test("an error names every level of the package", () => {
+  const metadata = metadataFor({ name: "", versions: [], expect: {} } as unknown as Case, false);
+  assert.throws(() => resolveVersion(metadata, "^1"), /^ResolveError: acme\/conformance has/);
+  assert.throws(() => resolveVersion({ ...metadata, project: "net" }, "^1"), /@acme\.net\.conformance has/);
+});

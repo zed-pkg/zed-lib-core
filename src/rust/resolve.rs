@@ -21,23 +21,21 @@ use zed_interfaces::version::{Requirement, VersionScheme, parse_version, resolve
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ResolveError {
     /// The registry knows the package but it has no installable versions.
-    #[error("{org}/{name} has no published versions")]
-    NoVersions { org: String, name: String },
+    #[error("{package} has no published versions")]
+    NoVersions { package: String },
 
     /// The requirement cannot mean anything for this package's scheme.
-    #[error("`{requirement}` is not a valid requirement for {org}/{name}: {reason}")]
+    #[error("`{requirement}` is not a valid requirement for {package}: {reason}")]
     InvalidRequirement {
-        org: String,
-        name: String,
+        package: String,
         requirement: String,
         reason: String,
     },
 
     /// A well-formed requirement that nothing published satisfies.
-    #[error("{org}/{name} has no version matching `{requirement}`; published: {published}")]
+    #[error("{package} has no version matching `{requirement}`; published: {published}")]
     Unsatisfied {
-        org: String,
-        name: String,
+        package: String,
         requirement: String,
         published: String,
     },
@@ -123,10 +121,10 @@ pub fn resolve_version<'a>(
     metadata: &'a PackageMetadata,
     requirement: &str,
 ) -> Result<&'a str, ResolveError> {
-    let (org, name) = (metadata.org.clone(), metadata.name.clone());
+    let package = metadata.full_name();
 
     if metadata.versions.is_empty() {
-        return Err(ResolveError::NoVersions { org, name });
+        return Err(ResolveError::NoVersions { package });
     }
 
     let scheme = metadata.version_scheme;
@@ -134,8 +132,7 @@ pub fn resolve_version<'a>(
 
     if scheme == VersionScheme::Opaque && matches!(parsed, Requirement::Range(_)) {
         return Err(ResolveError::InvalidRequirement {
-            org,
-            name,
+            package,
             requirement: requirement.to_string(),
             reason: "opaque-versioned packages have no range algebra; require an exact tag"
                 .to_string(),
@@ -150,8 +147,7 @@ pub fn resolve_version<'a>(
     if scheme != VersionScheme::Opaque {
         if let Err(reason) = Requirement::validate(requirement) {
             return Err(ResolveError::InvalidRequirement {
-                org,
-                name,
+                package,
                 requirement: requirement.to_string(),
                 reason,
             });
@@ -160,8 +156,7 @@ pub fn resolve_version<'a>(
             && looks_like_malformed_dotted_numeric_requirement(requirement)
         {
             return Err(ResolveError::InvalidRequirement {
-                org,
-                name,
+                package,
                 requirement: requirement.to_string(),
                 reason:
                     "looks like a dotted semver range but has an invalid wildcard or segment shape"
@@ -171,8 +166,7 @@ pub fn resolve_version<'a>(
     }
 
     resolve(&parsed, &metadata.versions).ok_or_else(|| ResolveError::Unsatisfied {
-        org,
-        name,
+        package,
         requirement: requirement.to_string(),
         published: metadata.versions.join(", "),
     })
@@ -288,6 +282,18 @@ mod tests {
         assert_eq!(
             resolve_version(&meta, "^1.0").unwrap_err().kind(),
             "no_versions"
+        );
+    }
+
+    #[test]
+    fn an_error_names_every_level_of_the_package() {
+        let mut meta = metadata(VersionScheme::Semver, &[]);
+        let message = |meta: &PackageMetadata| resolve_version(meta, "^1").unwrap_err().to_string();
+        assert_eq!(message(&meta), "acme/http-kit has no published versions");
+        meta.project = Some("net".into());
+        assert_eq!(
+            message(&meta),
+            "@acme.net.http-kit has no published versions"
         );
     }
 

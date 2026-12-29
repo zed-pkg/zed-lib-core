@@ -7,6 +7,7 @@
 // That shipped once (a `Comparator` class), so it gets a test.
 
 import 'package:test/test.dart';
+import 'package:zed_interfaces/zed_interfaces.dart' show PackageMetadata, Vcs;
 import 'package:zed_lib/zed_lib.dart';
 
 void main() {
@@ -38,5 +39,29 @@ void main() {
     expect(looksLikeRange('^1.2'), isTrue);
     expect(const VersionBound('>=', SemVer(1, 0, 0)).matches(const SemVer(1, 1, 0)), isTrue);
     expect(resolveRequirement(Requirement.parse('^1'), ['1.4.0']), '1.4.0');
+  });
+
+  test('an error names every level of the package', () {
+    String message(String? project) {
+      try {
+        resolveVersion(
+          PackageMetadata(
+            org: 'acme',
+            project: project,
+            name: 'http',
+            vcs: Vcs.git,
+            repoUrl: 'https://github.com/acme/net',
+            versions: const [],
+          ),
+          '^1',
+        );
+      } on ResolveException catch (error) {
+        return error.toString();
+      }
+      return '';
+    }
+
+    expect(message(null), contains('acme/http has'));
+    expect(message('net'), contains('@acme.net.http has'));
   });
 }
