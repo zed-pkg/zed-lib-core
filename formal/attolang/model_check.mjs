@@ -25,7 +25,17 @@ function verify(next){
  return [...seen.values()];
 }
 const states=verify(step);
-assert.ok(states.length>=8&&states.some(s=>s.sealed));
-assert.ok(states.some(s=>s.document&&!s.edges&&!s.committed));
-assert.throws(()=>verify((s,a)=>a==='commit'?{...s,committed:true}:step(s,a)),/unsafe/);
-console.log(`model=graph_commit_admission states=${states.length} negative_controls=1 status=PASS scope=abstract`);
+assert.equal(states.length, 10);
+assert.equal(states.filter(s => s.committed).length, 2);
+assert.equal(states.filter(s => s.sealed).length, 1);
+for (const omitted of ['document', 'edges', 'digest']) {
+  assert.throws(() => verify((s, a) => {
+    const relaxed = ['document', 'edges', 'digest'].every(k => k === omitted || s[k]);
+    return a === 'commit' && relaxed ? {...s, committed:true} : step(s, a);
+  }), /unsafe commit/);
+}
+assert.throws(() => verify((s, a) =>
+  a === 'seal' ? {...s, sealed:true} : step(s, a)), /unsafe seal/);
+assert.throws(() => verify((s, a) =>
+  s.sealed && a === 'try_mutate' ? {...s, altered:true} : step(s, a)), /post-seal mutation/);
+console.log(`model=graph_commit_admission states=${states.length} negative_controls=5 status=PASS scope=abstract`);
