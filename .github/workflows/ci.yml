@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ZED_INTERFACES_POLYGLOT_REF: 69ccba03c6a5b23bcb5af63315ef2cc0e7a6a8a5
+  ZED_INTERFACES_POLYGLOT_REF: 9aa495b561515fe79c720599d9c2f43266e59f22
 
 jobs:
   rust:

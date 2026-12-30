@@ -33,7 +33,7 @@ sea-orm = { version = "1", default-features = false, features = [
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
-zed-interfaces = { git = "https://github.com/zed-pkg/zed-interfaces.git", rev = "281fc4fbf57a46c81ea224c59c1bddd7784b0719" }
+zed-interfaces = { git = "https://github.com/zed-pkg/zed-interfaces.git", rev = "9aa495b561515fe79c720599d9c2f43266e59f22" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

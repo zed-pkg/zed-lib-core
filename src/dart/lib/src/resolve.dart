@@ -76,7 +76,10 @@ bool _looksLikeMalformedDottedNumericRequirement(String input) {
 /// `^1.0` is not "everything 1.x", it is a mistake that would otherwise resolve
 /// through semver algebra by accident.
 String resolveVersion(PackageMetadata metadata, String requirement) {
-  final id = '${metadata.org}/${metadata.name}';
+  final project = metadata.project;
+  final id = project == null
+      ? '${metadata.org}/${metadata.name}'
+      : '@${metadata.org}.$project.${metadata.name}';
 
   if (metadata.versions.isEmpty) {
     throw ResolveException(
