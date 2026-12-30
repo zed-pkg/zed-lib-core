@@ -2558,21 +2558,6 @@ dependencies = [
 
 [[package]]
 name = "zed-interfaces"
-version = "0.1.0"
-source = "git+https://github.com/zed-pkg/zed-interfaces.git?rev=7d31f80dd8a310f218931165a3ad636a2f32b932#7d31f80dd8a310f218931165a3ad636a2f32b932"
-dependencies = [
- "hex",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "thiserror",
- "toml",
-]
-
-[[package]]
-name = "zed-interfaces"
 version = "0.1.1"
 source = "git+https://github.com/zed-pkg/zed-interfaces.git?rev=9aa495b561515fe79c720599d9c2f43266e59f22#9aa495b561515fe79c720599d9c2f43266e59f22"
 dependencies = [
@@ -2595,7 +2580,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror",
- "zed-interfaces 0.1.1",
+ "zed-interfaces",
 ]
 
 [[package]]
@@ -2618,7 +2603,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
- "zed-interfaces 0.1.0",
+ "zed-interfaces",
 ]
 
 [[package]]
