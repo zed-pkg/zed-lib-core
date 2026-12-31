@@ -341,9 +341,11 @@ mod tests {
 
     #[test]
     fn another_registry_orders_its_own_versions() {
-        let mut package = metadata(VersionScheme::Semver, &["7.1.5", "7.1.5.1", "8.0.0-rc.1"]);
-        package.org = "nuget".into();
-        package.latest = Some("7.1.5.1".into());
+        let package = PackageMetadata {
+            org: "nuget".into(),
+            latest: Some("7.1.5.1".into()),
+            ..metadata(VersionScheme::Semver, &["7.1.5", "7.1.5.1", "8.0.0-rc.1"])
+        };
         assert_eq!(resolve_version(&package, "^7.1").ok(), Some("7.1.5.1"));
         assert_eq!(resolve_version(&package, "=7.1.5.1").ok(), Some("7.1.5.1"));
         assert_eq!(latest_stable(&package), Some("7.1.5.1"));
