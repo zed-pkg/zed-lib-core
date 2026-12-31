@@ -56,7 +56,7 @@ fn every_write_symbol_is_feature_gated() {
     assert!(cargo.contains("default = [\"read-only\"]"));
     assert!(cargo.contains("read-write = [\"read-only\"]"));
     assert!(cargo.contains(
-        "zed-interfaces = { git = \"https://github.com/zed-pkg/zed-interfaces.git\", rev = \"58290a301d3fd7dc91000e7765953b51845185dc\" }"
+        "zed-interfaces = { git = \"https://github.com/zed-pkg/zed-interfaces.git\", rev = \"87f49636b779998f14d311f47e58dd954f48a661\" }"
     ));
     assert!(!cargo.contains("../../../zed-interfaces"));
 }
