@@ -12,13 +12,22 @@ url = "https://github.com/zed-pkg/zed-lib-core"
 
 [dependencies]
 "zed-pkg/zed-interfaces" = "^0.1.1"
-"oresoftware/next-loggers-rust" = "^0.1.0"
 
 [publish]
 include_readme = true
 tag_format = "v{version}"
 smoke_test = "sh \"$ZED_PKG_TEST_TARGET/scripts/tests/smoke-published-artifact.sh\""
 exclude = [
+  # For working on this repository, not for using the package.
+  ".claude/**",
+  ".gemini/**",
+  ".openai/**",
+  ".githooks/**",
+  ".ore/**",
+  ".ores-lint/**",
+  "**/agents.md",
+  "**/AGENTS.md",
+  ".*-trigger",
   ".env",
   ".env.*",
   ".direnv/**",
