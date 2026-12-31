@@ -12,6 +12,10 @@
 //! failure says which of the three different things went wrong instead of
 //! collapsing to `None`.
 
+use zed_interfaces::other_registry::OTHER_REGISTRIES;
+use zed_interfaces::other_version::{
+    newest_other_registry_version, validate_other_registry_requirement,
+};
 use zed_interfaces::registry::PackageMetadata;
 use zed_interfaces::version::{Requirement, VersionScheme, parse_version, resolve};
 
@@ -127,6 +131,23 @@ pub fn resolve_version<'a>(
         return Err(ResolveError::NoVersions { package });
     }
 
+    // Another registry's versions are ordered by the rules of that registry.
+    if OTHER_REGISTRIES.contains(&metadata.org.as_str()) {
+        validate_other_registry_requirement(&metadata.org, requirement).map_err(|reason| {
+            ResolveError::InvalidRequirement {
+                package: package.clone(),
+                requirement: requirement.to_string(),
+                reason,
+            }
+        })?;
+        return newest_other_registry_version(&metadata.org, requirement, &metadata.versions)
+            .ok_or_else(|| ResolveError::Unsatisfied {
+                package,
+                requirement: requirement.to_string(),
+                published: metadata.versions.join(", "),
+            });
+    }
+
     let scheme = metadata.version_scheme;
     let parsed = Requirement::parse(requirement);
 
@@ -179,9 +200,12 @@ pub fn resolve_version<'a>(
 /// same response carried, so a client never offers a version the same payload
 /// says is gone.
 pub fn latest_stable(metadata: &PackageMetadata) -> Option<&str> {
-    if metadata.version_scheme == VersionScheme::Opaque {
-        // No ordering exists, so "newest" is only what the registry recorded —
-        // and only if that version is still listed.
+    if metadata.version_scheme == VersionScheme::Opaque
+        || OTHER_REGISTRIES.contains(&metadata.org.as_str())
+    {
+        // No ordering exists, or another registry decides, so "newest" is only
+        // what the registry recorded — and only if that version is still
+        // listed.
         return metadata
             .latest
             .as_deref()
@@ -313,5 +337,25 @@ mod tests {
         let mut opaque = metadata(VersionScheme::Opaque, &["legacy-api"]);
         opaque.latest = Some("withdrawn".to_string());
         assert_eq!(latest_stable(&opaque), None);
+    }
+
+    #[test]
+    fn another_registry_orders_its_own_versions() {
+        let package = PackageMetadata {
+            org: "nuget".into(),
+            latest: Some("7.1.5.1".into()),
+            ..metadata(VersionScheme::Semver, &["7.1.5", "7.1.5.1", "8.0.0-rc.1"])
+        };
+        assert_eq!(resolve_version(&package, "^7.1").ok(), Some("7.1.5.1"));
+        assert_eq!(resolve_version(&package, "=7.1.5.1").ok(), Some("7.1.5.1"));
+        assert_eq!(latest_stable(&package), Some("7.1.5.1"));
+        assert!(matches!(
+            resolve_version(&package, "^8"),
+            Err(ResolveError::Unsatisfied { .. })
+        ));
+        assert!(matches!(
+            resolve_version(&package, ">=7 || <3"),
+            Err(ResolveError::InvalidRequirement { .. })
+        ));
     }
 }
