@@ -2559,7 +2559,7 @@ dependencies = [
 [[package]]
 name = "zed-interfaces"
 version = "0.1.1"
-source = "git+https://github.com/zed-pkg/zed-interfaces.git?rev=87f49636b779998f14d311f47e58dd954f48a661#87f49636b779998f14d311f47e58dd954f48a661"
+source = "git+https://github.com/zed-pkg/zed-interfaces.git?rev=f76ec6dc607bb16d517a444538bd848909211a5a#f76ec6dc607bb16d517a444538bd848909211a5a"
 dependencies = [
  "bs58",
  "hex",

@@ -17,7 +17,7 @@ path = "lib.rs"
 # Cargo git dependency. This exact commit includes the package-security
 # PackageDependencyClosure authority from zed-interfaces#168 and the project
 # level of three-level package names from #192 and #193.
-zed-interfaces = { git = "https://github.com/zed-pkg/zed-interfaces.git", rev = "87f49636b779998f14d311f47e58dd954f48a661" }
+zed-interfaces = { git = "https://github.com/zed-pkg/zed-interfaces.git", rev = "f76ec6dc607bb16d517a444538bd848909211a5a" }
 serde_json = "1.0.151"
 sha2 = "0.10.9"
 thiserror = "2.0.19"
