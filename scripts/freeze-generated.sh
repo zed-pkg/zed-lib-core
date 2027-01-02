@@ -4,4 +4,4 @@
 # Generators should freeze after write; this script does the same after checkout.
 set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-exec python3 "$ROOT/scripts/check-generated-contract.py" --root "$ROOT" --freeze --require-readonly "$@"
+exec node "$ROOT/scripts/check-generated-contract.ts" --root "$ROOT" --freeze --require-readonly --policy-only "$@"

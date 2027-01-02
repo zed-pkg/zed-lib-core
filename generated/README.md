@@ -17,7 +17,7 @@ Git does **not** persist the write bit (only the executable bit). A fresh clone 
 writable until you re-freeze:
 
 ```sh
-python3 scripts/check-generated-contract.py --freeze --require-readonly
+node scripts/check-generated-contract.ts --freeze --require-readonly --policy-only
 ```
 
 To regenerate, change the **primary source** (`.cli-flags.toml`, route map, OpenAPI,
@@ -71,7 +71,7 @@ CI, not the filesystem:
 
 | Guard | Where | What it catches |
 | --- | --- | --- |
-| `check-generated-contract.py` | CI + pre-commit | a hand-edited or thawed file |
+| `check-generated-contract.ts` | CI + pre-commit | a hand-edited or thawed file |
 | regenerate-and-diff | CI | committed output that no longer matches its source |
 | `post-checkout` / `post-merge` hooks | your clone | re-freezes after every checkout |
 
@@ -84,7 +84,7 @@ git config core.hooksPath .githooks
 Re-freeze at any time (safe, idempotent):
 
 ```sh
-python3 scripts/check-generated-contract.py --freeze --require-readonly
+node scripts/check-generated-contract.ts --freeze --require-readonly --policy-only
 ```
 
 ## Regenerating

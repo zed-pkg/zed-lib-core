@@ -8,5 +8,5 @@
 # Enable once per clone:  git config core.hooksPath .githooks
 set -euo pipefail
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-[ -f "$root/scripts/check-generated-contract.py" ] || exit 0
-python3 "$root/scripts/check-generated-contract.py" --root "$root" --freeze >/dev/null 2>&1 || true
+[ -f "$root/scripts/check-generated-contract.ts" ] || exit 0
+node "$root/scripts/check-generated-contract.ts" --root "$root" --freeze --policy-only >/dev/null 2>&1 || true
