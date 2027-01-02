@@ -11,7 +11,8 @@ on:
       - 'ROUTES.md'
       - 'contracts/api-routes.v1.json'
       - 'shared-defs.lock.json'
-      - 'scripts/check-merge-contract.py'
+      - 'scripts/check-merge-contract.ts'
+      - 'scripts/package-lock.json'
       - 'src/rust-orm/**'
       - 'src/rust-lock/**'
       - 'src/rust/namespace_plan.rs'
@@ -29,7 +30,8 @@ on:
       - 'ROUTES.md'
       - 'contracts/api-routes.v1.json'
       - 'shared-defs.lock.json'
-      - 'scripts/check-merge-contract.py'
+      - 'scripts/check-merge-contract.ts'
+      - 'scripts/package-lock.json'
       - 'src/rust-orm/**'
       - 'src/rust-lock/**'
       - 'src/rust/namespace_plan.rs'
@@ -77,38 +79,19 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: zed-lib/scripts/package-lock.json
       - name: Certify source histories and current package authority
         working-directory: zed-lib
-        shell: bash
         run: |
-          set -euo pipefail
-          # Current authority: zed-lock is an independent nested package and must
-          # not also be a root zed-lib-core target.
-          ! grep -q '^\[targets\.rust-lock\]$' .zpkg.toml
-          test -f src/rust-lock/.zpkg.toml
-          grep -F 'name = "zed-lock"' src/rust-lock/.zpkg.toml
-
-          # The historical checker remains migration debt and still asserts the
-          # former folded root target. Feed it a temporary compatibility view so
-          # all non-topology provenance/schema/route invariants remain certified
-          # without adding another Python implementation.
-          cp .zpkg.toml .zpkg.toml.current
-          trap 'mv -f .zpkg.toml.current .zpkg.toml 2>/dev/null || true' EXIT
-          cat >> .zpkg.toml <<'EOF'
-
-          [targets.rust-lock]
-          dir = "src/rust-lock"
-          name = "zed-lock"
-          adapter = "rust"
-          EOF
-          python3 -m py_compile scripts/check-merge-contract.py
-          python3 scripts/check-merge-contract.py
-          mv .zpkg.toml.current .zpkg.toml
-          trap - EXIT
-          ! grep -q '^\[targets\.rust-lock\]$' .zpkg.toml
+          npm ci --ignore-scripts --prefix scripts
+          node scripts/check-merge-contract.ts
       - name: Validate route contract JSON
         working-directory: zed-lib
-        run: python3 -m json.tool contracts/api-routes.v1.json >/dev/null
+        run: jq empty contracts/api-routes.v1.json
       - name: Validate namespace planning and ORM feature surfaces
         working-directory: zed-lib
         run: |
@@ -123,24 +106,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if test -f .zpkg.lock; then
-            python3 - <<'PY'
-          import pathlib
-          import re
-          import tomllib
-          lock = tomllib.loads(pathlib.Path('.zpkg.lock').read_text())
-          packages = lock.get('package', [])
-          assert packages
-          for package in packages:
-              assert re.fullmatch(r'[0-9a-f]{64}', package['sha256'])
-              assert package['sha256'] != '0' * 64
-              assert package['size'] > 0
-              assert package['format'] in {'tar.gz', 'tar.zst', 'zip'}
-              assert re.fullmatch(r'[0-9a-f]{40}', package['vcs_commit'])
-              assert package['vcs_tag']
-              assert package['source']
-          PY
-          else
+          # check-merge-contract.ts has already checked every entry of a lock.
+          if ! test -f .zpkg.lock; then
             echo 'No .zpkg.lock is committed; release remains blocked on real immutable resolution.'
           fi
           git diff --check

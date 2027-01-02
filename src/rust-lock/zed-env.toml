@@ -2,7 +2,7 @@ schema = 2
 
 [tasks.package-contract]
 description = "Validate nested Cargo/Zed package and extraction provenance contracts."
-run = ["python3 scripts/check-package-contract.py"]
+run = ["cargo test --locked --test package_contract"]
 
 [tasks.format]
 description = "Check Rust formatting for the zed-lock slice."

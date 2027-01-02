@@ -32,12 +32,6 @@ jobs:
           toolchain: 1.88.0
           components: rustfmt,clippy
 
-      - name: Validate Cargo, Zed package, and provenance contracts
-        run: python3 scripts/check-package-contract.py
-
-      - name: Exercise package-contract negative cases
-        run: python3 -m unittest -v tests/test_package_contract.py
-
       - name: Check formatting
         run: cargo fmt --all -- --check
 
@@ -89,7 +83,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/check-package-contract.py
+          cargo test --test package_contract
           cargo package
           mkdir -p dist
           cp target/package/zed-lock-0.1.1.crate dist/

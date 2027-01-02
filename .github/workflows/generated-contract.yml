@@ -20,18 +20,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.0
         with:
-          python-version: "3.11"
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
 
-      - name: Install jsonschema
-        run: python3 -m pip install --quiet jsonschema
+      - name: Install what the checks need
+        run: npm ci --ignore-scripts --prefix scripts
+
+      - name: Type-check and test the checks
+        run: |
+          npm run check --prefix scripts
+          npm test --prefix scripts
 
       # Policy READMEs must match what git actually does, every generated file
       # must be freezable, and JSON Schema must still accept the valid fixtures
       # and reject the invalid ones.
       - name: Check generated policy and runtime contract
-        run: python3 scripts/check-generated-contract.py --freeze --require-readonly
+        run: node scripts/check-generated-contract.ts --freeze --require-readonly
 
       # The freeze bit cannot survive a clone, so this is the check that
       # actually enforces the policy: regenerate, and fail if the committed

@@ -129,18 +129,11 @@ jobs:
           toolchain: 1.88.0
           components: rustfmt,clippy
 
-      - name: Validate Cargo, Zed package, and provenance contracts
-        working-directory: zed-lib/src/rust-lock
-        run: python3 scripts/check-package-contract.py
-
-      - name: Exercise package-contract negative cases
-        working-directory: zed-lib/src/rust-lock
-        run: python3 -m unittest -v tests/test_package_contract.py
-
       - name: Clippy
         working-directory: zed-lib
         run: cargo clippy --locked -p zed-lock --all-targets -- -D warnings
 
+      # Includes tests/package_contract.rs: Cargo, Zed package and provenance agree.
       - name: Test
         working-directory: zed-lib
         run: cargo test --locked -p zed-lock --all-targets -- --nocapture
