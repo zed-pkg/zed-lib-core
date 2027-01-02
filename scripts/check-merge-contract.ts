@@ -8,6 +8,8 @@ import { isDeepStrictEqual } from "node:util";
 
 import { parse } from "smol-toml";
 
+import { isMain } from "./is-main.ts";
+
 type Table = Record<string, unknown>;
 const ROOT = join(import.meta.dirname, "..");
 const MERGE = "f27f72cc65640407409d38953c8d30ee4c95f3a6";
@@ -244,7 +246,7 @@ function checkSingleOrm(): void {
   must("read-write" in table(cargo.features), "write surface is no longer feature-gated");
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.filename)) {
   try {
     for (const check of [checkHistory, checkPackages, checkSchemaOwnership, checkRustSchema, checkRoutes, checkSingleOrm]) check();
     console.log(JSON.stringify({ package: PACKAGE, schemaPackage: SCHEMA_PACKAGE, schemaAuthority: SCHEMA_AUTHORITY, merge: MERGE, semanticFold: SEMANTIC_FOLD }));

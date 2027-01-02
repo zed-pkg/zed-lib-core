@@ -13,6 +13,7 @@ import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { findSchemas, isTable, problemsOf, stemOf, type Table } from "./generated-contract/schemas.ts";
+import { isMain } from "./is-main.ts";
 
 const numberOr = (value: unknown, otherwise: number): number => (typeof value === "number" ? value : otherwise);
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === "string") : []);
@@ -116,7 +117,7 @@ function write(directory: string, name: string, value: unknown): void {
   writeFileSync(join(directory, `${name}.json`), `${JSON.stringify(value, null, 2)}\n`);
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.filename)) {
   const { values } = parseArgs({ options: { root: { type: "string", default: "." }, write: { type: "boolean", default: false } } });
   const root = resolve(values.root);
   const fixtures = join(root, "tests", "generated-contract");

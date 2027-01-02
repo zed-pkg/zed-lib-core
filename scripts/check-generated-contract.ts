@@ -20,6 +20,7 @@ import { parseArgs } from "node:util";
 
 import { type Finding, findGeneratedDirs, warning } from "./generated-contract/files.ts";
 import { checkGeneratedDir, type PolicyOptions } from "./generated-contract/policy.ts";
+import { isMain } from "./is-main.ts";
 
 export async function runChecks(root: string, options: PolicyOptions & Readonly<{ policyOnly?: boolean }> = {}): Promise<Finding[]> {
   const trees = findGeneratedDirs(root);
@@ -37,7 +38,7 @@ function report(findings: readonly Finding[]): boolean {
   return ok;
 }
 
-if (import.meta.main) {
+if (isMain(import.meta.filename)) {
   const { values } = parseArgs({
     options: {
       root: { type: "string", default: join(import.meta.dirname, "..") },
